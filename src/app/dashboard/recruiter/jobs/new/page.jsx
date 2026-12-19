@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Button, Card, Switch, toast } from "@heroui/react";
 import { creatjob } from "@/lib/action/jobs";
+import { useSession } from "@/lib/auth-client";
 
 const INITIAL_JOB_FORM = {
   jobTitle: "",
@@ -29,8 +30,10 @@ const INITIAL_ERRORS = {
 };
 
 const NewJobs = () => {
+  const { data: session } = useSession();
   const [formData, setFormData] = useState(INITIAL_JOB_FORM);
   const [errors, setErrors] = useState(INITIAL_ERRORS);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const clearFieldError = (fieldName) => {
     setErrors((prev) => {
@@ -108,15 +111,24 @@ const NewJobs = () => {
     setErrors(INITIAL_ERRORS);
   };
 
- const handleSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (isSubmitting) return;
 
     const isValid = validateForm();
     if (!isValid) {
       return;
     }
 
+    const companyId = session?.user?.companyId || session?.user?.id;
+    if (!companyId) {
+      toast.danger("Please sign in as a recruiter to post a job.");
+      return;
+    }
+
     const jobPayload = {
+      companyId,
       jobTitle: formData.jobTitle.trim(),
       jobCategory: formData.jobCategory,
       jobType: formData.jobType,
@@ -134,6 +146,7 @@ const NewJobs = () => {
     };
 
     try {
+      setIsSubmitting(true);
       const res = await creatjob(jobPayload);
       if (res?.insertedId) {
         toast.success("Job Posted Successfully");
@@ -143,6 +156,8 @@ const NewJobs = () => {
     } catch (error) {
       toast.danger("Failed to post job");
       console.error(error);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -544,6 +559,7 @@ const NewJobs = () => {
         <Button
           type="button"
           variant="ghost"
+          isDisabled={isSubmitting}
           onPress={handleCancel}
           className="rounded-xl border border-slate-700 bg-[#13192e] px-5 text-slate-200 hover:bg-slate-800"
         >
@@ -552,9 +568,10 @@ const NewJobs = () => {
         <Button
           type="submit"
           form="new-job-form"
+          isDisabled={isSubmitting}
           className="rounded-xl bg-white px-6 font-medium text-slate-950 hover:bg-slate-200"
         >
-          Post
+          {isSubmitting ? "Posting..." : "Post"}
         </Button>
       </Card.Footer>
     </Card>
